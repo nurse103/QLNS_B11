@@ -1,7 +1,8 @@
 // Cấu hình các trang NCKH phụ. Key trường trùng với key module bên app BM11 (hsccbv103)
 // để đồng bộ 1-1. Danh sách lựa chọn lấy theo BM11.
 
-export type FieldType = 'text' | 'textarea' | 'select' | 'date' | 'url' | 'person';
+// combo: ô gõ tự do + gợi ý (lựa chọn mặc định `o` + các giá trị đã dùng trong cột)
+export type FieldType = 'text' | 'textarea' | 'select' | 'combo' | 'date' | 'url' | 'person';
 
 export interface ResearchField {
   k: string;
@@ -21,13 +22,14 @@ export interface ResearchConfig {
   titleKey: string;
   personKey: string;   // trường họ tên người đứng tên chính (đi kèm dsnv_id)
   personLabel: string;
-  statusKey: string;
-  statuses: string[];
-  doneStatus: string;  // trạng thái "hoàn thành" (tô xanh)
+  statusKey?: string;  // bỏ trống nếu bảng không có trạng thái
+  statuses?: string[];
+  doneStatus?: string; // trạng thái "hoàn thành" (tô xanh)
   badgeKeys: string[]; // nhãn nhỏ dưới tiêu đề
   filterKeys: string[];// bộ lọc dạng select (ngoài trạng thái)
   searchKeys: string[];
   dateLabel: string;
+  columns?: string[];  // cột bảng (máy tính) theo đúng thứ tự; bỏ trống = bố cục mặc định
   fields: ResearchField[];
 }
 
@@ -110,6 +112,57 @@ export const RESEARCH_CONFIGS: Record<string, ResearchConfig> = {
       { k: 'trang_thai', l: 'Trạng thái', t: 'select', o: ['Đăng ký', 'Đã công nhận', 'Đang áp dụng'] },
       { k: 'ngay', l: 'Ngày (đăng ký/công nhận)', t: 'date', req: true },
       { k: 'hieu_qua', l: 'Hiệu quả áp dụng', t: 'textarea', full: true },
+      { k: 'ghi_chu', l: 'Ghi chú', t: 'textarea', full: true },
+    ],
+  },
+  huong_dan_sv: {
+    table: 'huong_dan_sv', permission: 'r-students', name: 'Hướng dẫn SV NCKH', itemName: 'đề tài SV',
+    titleKey: 'ten_de_tai', personKey: 'nguoi_huong_dan', personLabel: 'Người hướng dẫn',
+    statusKey: 'trang_thai', statuses: ['Đang thực hiện', 'Đã hoàn thành'], doneStatus: 'Đã hoàn thành',
+    badgeKeys: ['sinh_vien', 'ket_qua'], filterKeys: ['ket_qua', 'cap'],
+    searchKeys: ['ten_de_tai', 'sinh_vien', 'truong', 'nguoi_huong_dan'],
+    dateLabel: 'Ngày bảo vệ',
+    fields: [
+      { k: 'ten_de_tai', l: 'Tên đề tài', t: 'textarea', req: true, full: true },
+      { k: 'sinh_vien', l: 'Sinh viên', req: true },
+      { k: 'truong', l: 'Trường / lớp' },
+      { k: 'nguoi_huong_dan', l: 'Người hướng dẫn', t: 'person', req: true },
+      { k: 'ket_qua', l: 'Kết quả', t: 'select', o: ['Đang thực hiện', 'Đạt', 'Giải Khuyến khích', 'Giải Ba', 'Giải Nhì', 'Giải Nhất'] },
+      { k: 'cap', l: 'Cấp', t: 'select', o: ['Cấp trường', 'Cấp Bộ', 'Toàn quốc'] },
+      { k: 'trang_thai', l: 'Trạng thái', t: 'select', o: ['Đang thực hiện', 'Đã hoàn thành'] },
+      { k: 'ngay', l: 'Ngày (bảo vệ/nghiệm thu)', t: 'date', req: true },
+      { k: 'ghi_chu', l: 'Ghi chú', t: 'textarea', full: true },
+    ],
+  },
+  gv_day_gioi: {
+    table: 'gv_day_gioi', permission: 'r-teachers', name: 'Giảng viên dạy giỏi', itemName: 'giảng viên dạy giỏi',
+    titleKey: 'ho_ten', personKey: 'ho_ten', personLabel: 'Họ và tên',
+    statusKey: 'trang_thai', statuses: ['Đăng ký', 'Đã công nhận'], doneStatus: 'Đã công nhận',
+    badgeKeys: ['cap', 'nam_hoc'], filterKeys: ['cap'],
+    searchKeys: ['ho_ten', 'nam_hoc', 'quyet_dinh'],
+    dateLabel: 'Ngày công nhận',
+    fields: [
+      { k: 'ho_ten', l: 'Họ và tên', t: 'person', req: true },
+      { k: 'cap', l: 'Cấp', t: 'select', o: ['Bộ môn', 'Trường/Học viện', 'Toàn quân/Toàn quốc'] },
+      { k: 'nam_hoc', l: 'Năm học', placeholder: 'VD: 2025-2026' },
+      { k: 'quyet_dinh', l: 'Số quyết định' },
+      { k: 'trang_thai', l: 'Trạng thái', t: 'select', o: ['Đăng ký', 'Đã công nhận'] },
+      { k: 'ngay', l: 'Ngày công nhận', t: 'date', req: true },
+      { k: 'ghi_chu', l: 'Ghi chú', t: 'textarea', full: true },
+    ],
+  },
+  bao_cao_khac: {
+    table: 'bao_cao_khac', permission: 'r-other-reports', name: 'Báo cáo khác', itemName: 'báo cáo',
+    titleKey: 'noi_dung', personKey: 'phu_trach', personLabel: 'Phụ trách',
+    badgeKeys: ['phan_loai'], filterKeys: ['phan_loai'],
+    searchKeys: ['noi_dung', 'phu_trach', 'ghi_chu', 'phan_loai'],
+    dateLabel: 'Ngày tháng',
+    columns: ['noi_dung', 'ngay', 'phu_trach', 'ghi_chu', 'phan_loai'],
+    fields: [
+      { k: 'noi_dung', l: 'Nội dung', t: 'textarea', req: true, full: true },
+      { k: 'ngay', l: 'Ngày tháng', t: 'date', req: true },
+      { k: 'phu_trach', l: 'Phụ trách', t: 'person' },
+      { k: 'phan_loai', l: 'Phân loại báo cáo', t: 'combo', o: ['Báo cáo định kỳ', 'Báo cáo đột xuất', 'Báo cáo chuyên đề', 'Khác'], placeholder: 'Chọn hoặc gõ phân loại mới' },
       { k: 'ghi_chu', l: 'Ghi chú', t: 'textarea', full: true },
     ],
   },

@@ -39,7 +39,8 @@ import {
   Cake,
   CreditCard,
   Sparkles,
-  Lightbulb
+  Lightbulb,
+  ClipboardList
 } from 'lucide-react';
 import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { MenuItem } from './types';
@@ -714,7 +715,10 @@ function App() {
         { id: 'r-articles', label: 'Bài báo', path: '/research/articles', icon: FileText },
         { id: 'r-sports', label: 'Hội thao kỹ thuật', path: '/research/sports', icon: Award },
         { id: 'r-conference', label: 'Tham dự báo cáo', path: '/research/conference', icon: Users },
-        { id: 'r-initiatives', label: 'Sáng kiến', path: '/research/initiatives', icon: Lightbulb },
+        { id: 'r-initiatives', label: 'Sáng kiến cải tiến', path: '/research/initiatives', icon: Lightbulb },
+        { id: 'r-students', label: 'Hướng dẫn SV NCKH', path: '/research/students', icon: GraduationCap },
+        { id: 'r-teachers', label: 'Giảng viên dạy giỏi', path: '/research/teachers', icon: Award },
+        { id: 'r-other-reports', label: 'Báo cáo khác', path: '/research/other-reports', icon: ClipboardList },
       ]
     },
     { id: 'rewards', label: 'Khen thưởng - Kỷ luật', icon: Award, path: '/rewards' },
@@ -984,6 +988,9 @@ function App() {
               <Route path="/research/sports" element={<ResearchRecordsModule key="hoi_thao" type="hoi_thao" />} />
               <Route path="/research/conference" element={<ResearchRecordsModule key="bao_cao_kh" type="bao_cao_kh" />} />
               <Route path="/research/initiatives" element={<ResearchRecordsModule key="sang_kien" type="sang_kien" />} />
+              <Route path="/research/students" element={<ResearchRecordsModule key="huong_dan_sv" type="huong_dan_sv" />} />
+              <Route path="/research/teachers" element={<ResearchRecordsModule key="gv_day_gioi" type="gv_day_gioi" />} />
+              <Route path="/research/other-reports" element={<ResearchRecordsModule key="bao_cao_khac" type="bao_cao_khac" />} />
               <Route path="/research" element={<NCKHModule />} />
               <Route path="/rewards" element={<RewardsModule />} />
               <Route path="/assignments" element={<AssignmentModule />} />

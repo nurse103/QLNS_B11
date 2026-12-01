@@ -45,12 +45,20 @@ export const getResearchRecords = async (table: string, opts: ResearchQuery) => 
 };
 
 // Đếm theo từng giá trị trạng thái (không phân trang, bỏ qua bộ lọc)
-export const getResearchStats = async (table: string, statusKey: string, statuses: string[]) => {
+export const getResearchStats = async (table: string, statusKey?: string, statuses: string[] = []) => {
   const head = () => supabase.from(table).select('id', { count: 'exact', head: true }).is('deleted_at', null);
-  const [total, ...rest] = await Promise.all([head(), ...statuses.map(s => head().eq(statusKey, s))]);
+  const [total, ...rest] = await Promise.all([head(), ...(statusKey ? statuses : []).map(s => head().eq(statusKey!, s))]);
   const byStatus: Record<string, number> = {};
   statuses.forEach((s, i) => { byStatus[s] = rest[i].count || 0; });
   return { total: total.count || 0, byStatus };
+};
+
+// Các giá trị đã dùng trong 1 cột (gợi ý cho ô "combo", vd. Phân loại báo cáo)
+export const getDistinctValues = async (table: string, column: string) => {
+  const { data, error } = await supabase.from(table).select(column).is('deleted_at', null).not(column, 'is', null).limit(5000);
+  if (error) throw error;
+  return [...new Set((data || []).map((r: any) => String(r[column]).trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'vi'));
 };
 
 const strip = (rec: Partial<ResearchRecord>) => {

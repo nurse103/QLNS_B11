@@ -4,7 +4,7 @@ import {
     Paperclip, FileDown, Upload, Copy, ExternalLink, Calendar, User, CheckCircle2, Clock,
 } from 'lucide-react';
 import {
-    getResearchRecords, getResearchStats, createResearchRecord,
+    getResearchRecords, getResearchStats, getDistinctValues, createResearchRecord,
     updateResearchRecord, deleteResearchRecord, ResearchRecord,
 } from '../../services/researchService';
 import { uploadNCKHFiles } from '../../services/nckhService';
@@ -35,6 +35,16 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
     const cfg = RESEARCH_CONFIGS[type];
     const { can_add, can_edit, can_delete } = usePermissions(cfg.permission);
     const fieldOf = (k: string) => cfg.fields.find(f => f.k === k);
+    const statusKey = cfg.statusKey || '';   // bảng không có trạng thái (vd. Báo cáo khác) → ''
+    const statuses = statusKey ? cfg.statuses || [] : [];
+    const comboKeys = cfg.fields.filter(f => f.t === 'combo').map(f => f.k);
+    // Gợi ý cho ô combo = lựa chọn mặc định + giá trị đã dùng trong cột
+    const [used, setUsed] = useState<Record<string, string[]>>({});
+    const optionsOf = (f?: ResearchField) => {
+        if (!f) return [];
+        const base = (f.o || []).filter(Boolean);
+        return f.t === 'combo' ? [...base, ...(used[f.k] || []).filter(v => !base.includes(v))] : base;
+    };
 
     const [list, setList] = useState<ResearchRecord[]>([]);
     const [loading, setLoading] = useState(true);
@@ -65,11 +75,15 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
         try {
             const [res, st] = await Promise.all([
                 getResearchRecords(cfg.table, { page, pageSize: PAGE_SIZE, search: debounced, searchKeys: cfg.searchKeys, filters, year }),
-                getResearchStats(cfg.table, cfg.statusKey, cfg.statuses),
+                getResearchStats(cfg.table, statusKey, statuses),
             ]);
             setList(res.data);
             setTotalCount(res.totalCount);
             setStats(st);
+            if (comboKeys.length) {
+                const vals = await Promise.all(comboKeys.map(k => getDistinctValues(cfg.table, k)));
+                setUsed(Object.fromEntries(comboKeys.map((k, i) => [k, vals[i]])));
+            }
         } catch (err) {
             console.error(`Failed to fetch ${cfg.table}`, err);
         } finally {
@@ -100,7 +114,7 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
     };
 
     const handleAddNew = () => openForm({
-        [cfg.statusKey]: cfg.statuses[0],
+        ...(statusKey ? { [statusKey]: statuses[0] } : {}),
         ngay: new Date().toISOString().split('T')[0],
         minh_chung: [],
     });
@@ -232,6 +246,15 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
                 </select>
             );
         }
+        if (f.t === 'combo') {
+            // Gõ tự do để thêm phân loại mới; datalist gợi ý các giá trị có sẵn
+            return (
+                <>
+                    <input type="text" list={`opts-${f.k}`} value={val} placeholder={f.placeholder} onChange={e => setField(f.k, e.target.value)} className={inputCls} />
+                    <datalist id={`opts-${f.k}`}>{optionsOf(f).map(o => <option key={o} value={o} />)}</datalist>
+                </>
+            );
+        }
         if (f.t === 'date') {
             return (
                 <div className="relative">
@@ -266,10 +289,13 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
         </div>
     );
 
+    // TT + cột dữ liệu + Thao tác
+    const colCount = 2 + (cfg.columns ? cfg.columns.length : (statusKey ? 4 : 3));
+
     return (
         <div className="space-y-6 animate-fade-in pb-20">
             {/* Thống kê nhanh */}
-            <div className={`grid grid-cols-2 gap-4 ${cfg.statuses.length >= 3 ? 'md:grid-cols-5' : 'md:grid-cols-3'}`}>
+            <div className={`grid grid-cols-2 gap-4 ${statuses.length >= 3 ? 'md:grid-cols-5' : 'md:grid-cols-3'}`}>
                 <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
                     <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0"><BookOpen size={24} /></div>
                     <div className="min-w-0">
@@ -277,12 +303,12 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
                         <p className="text-2xl font-black text-slate-800">{stats.total}</p>
                     </div>
                 </div>
-                {cfg.statuses.map((s, i) => (
+                {statuses.map((s, i) => (
                     <button
                         key={s}
                         type="button"
-                        onClick={() => { setFilters(prev => ({ ...prev, [cfg.statusKey]: prev[cfg.statusKey] === s ? '' : s })); setPage(1); }}
-                        className={`bg-white p-4 rounded-2xl shadow-sm border flex items-center gap-4 text-left transition-all hover:shadow-md ${filters[cfg.statusKey] === s ? 'border-[#009900] ring-2 ring-green-50' : 'border-slate-100'}`}
+                        onClick={() => { setFilters(prev => ({ ...prev, [statusKey]: prev[statusKey] === s ? '' : s })); setPage(1); }}
+                        className={`bg-white p-4 rounded-2xl shadow-sm border flex items-center gap-4 text-left transition-all hover:shadow-md ${filters[statusKey] === s ? 'border-[#009900] ring-2 ring-green-50' : 'border-slate-100'}`}
                     >
                         <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${s === cfg.doneStatus ? 'bg-emerald-50 text-emerald-600' : STAT_COLORS[i % STAT_COLORS.length]}`}>
                             {s === cfg.doneStatus ? <CheckCircle2 size={24} /> : <Clock size={24} />}
@@ -309,16 +335,18 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
                         />
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                        <select className={filterCls} value={filters[cfg.statusKey] || ''} onChange={e => { setFilters(p => ({ ...p, [cfg.statusKey]: e.target.value })); setPage(1); }}>
-                            <option value="">Tất cả trạng thái</option>
-                            {cfg.statuses.map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
+                        {statusKey && (
+                            <select className={filterCls} value={filters[statusKey] || ''} onChange={e => { setFilters(p => ({ ...p, [statusKey]: e.target.value })); setPage(1); }}>
+                                <option value="">Tất cả trạng thái</option>
+                                {statuses.map(s => <option key={s} value={s}>{s}</option>)}
+                            </select>
+                        )}
                         {cfg.filterKeys.map(k => {
                             const f = fieldOf(k);
                             return (
                                 <select key={k} className={filterCls} value={filters[k] || ''} onChange={e => { setFilters(p => ({ ...p, [k]: e.target.value })); setPage(1); }}>
                                     <option value="">{f?.l}: tất cả</option>
-                                    {(f?.o || []).filter(Boolean).map(o => <option key={o} value={o}>{o}</option>)}
+                                    {optionsOf(f).map(o => <option key={o} value={o}>{o}</option>)}
                                 </select>
                             );
                         })}
@@ -343,30 +371,54 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
                     <table className="w-full text-sm text-left border-collapse">
                         <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-widest text-[10px]">
                             <tr>
-                                <th className="px-6 py-4">{fieldOf(cfg.titleKey)?.l}</th>
-                                <th className="px-6 py-4">{cfg.personLabel}</th>
-                                <th className="px-6 py-4 text-center">{cfg.dateLabel}</th>
-                                <th className="px-6 py-4 text-center">Trạng thái</th>
+                                <th className="px-4 py-4 text-center w-12">TT</th>
+                                {cfg.columns ? cfg.columns.map(k => (
+                                    <th key={k} className={`px-6 py-4 ${fieldOf(k)?.t === 'date' ? 'text-center' : ''}`}>{fieldOf(k)?.l}</th>
+                                )) : (
+                                    <>
+                                        <th className="px-6 py-4">{fieldOf(cfg.titleKey)?.l}</th>
+                                        <th className="px-6 py-4">{cfg.personLabel}</th>
+                                        <th className="px-6 py-4 text-center">{cfg.dateLabel}</th>
+                                        {statusKey && <th className="px-6 py-4 text-center">Trạng thái</th>}
+                                    </>
+                                )}
                                 <th className="px-6 py-4 text-center w-44">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-50">
                             {loading ? (
-                                <tr><td colSpan={5} className="px-6 py-12 text-center text-slate-400">Đang tải dữ liệu...</td></tr>
-                            ) : list.length > 0 ? list.map(item => (
+                                <tr><td colSpan={colCount} className="px-6 py-12 text-center text-slate-400">Đang tải dữ liệu...</td></tr>
+                            ) : list.length > 0 ? list.map((item, idx) => (
                                 <tr key={item.id} className="hover:bg-slate-50/50 transition-colors group">
-                                    <td className="px-6 py-4 cursor-pointer" onClick={() => setSelected(item)}>
-                                        <p className="font-black text-slate-800 leading-tight mb-1.5 group-hover:text-[#009900] transition-colors">{item[cfg.titleKey]}</p>
-                                        <div className="flex flex-wrap items-center gap-2">{badges(item)}</div>
-                                    </td>
-                                    <td className="px-6 py-4">
-                                        <span className="font-bold text-slate-700 flex items-center gap-1.5">
-                                            <span className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] text-slate-500 shrink-0">{String(item[cfg.personKey] || '?').trim().split(' ').pop()?.charAt(0)}</span>
-                                            {item[cfg.personKey]}
-                                        </span>
-                                    </td>
-                                    <td className="px-6 py-4 text-center text-xs font-black text-slate-600 whitespace-nowrap">{fmtDate(item.ngay)}</td>
-                                    <td className="px-6 py-4 text-center">{statusBadge(item[cfg.statusKey])}</td>
+                                    <td className="px-4 py-4 text-center text-xs font-black text-slate-400">{(page - 1) * PAGE_SIZE + idx + 1}</td>
+                                    {cfg.columns ? cfg.columns.map(k => {
+                                        const f = fieldOf(k);
+                                        if (k === cfg.titleKey) return (
+                                            <td key={k} className="px-6 py-4 cursor-pointer" onClick={() => setSelected(item)}>
+                                                <p className="font-black text-slate-800 leading-tight group-hover:text-[#009900] transition-colors whitespace-pre-line">{item[k]}</p>
+                                            </td>
+                                        );
+                                        if (f?.t === 'date') return <td key={k} className="px-6 py-4 text-center text-xs font-black text-slate-600 whitespace-nowrap">{fmtDate(item[k])}</td>;
+                                        if (f?.t === 'combo' || f?.t === 'select') return (
+                                            <td key={k} className="px-6 py-4">{item[k] && <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded uppercase tracking-tighter border border-emerald-100">{item[k]}</span>}</td>
+                                        );
+                                        return <td key={k} className={`px-6 py-4 whitespace-pre-line ${f?.t === 'person' ? 'font-bold text-slate-700' : 'text-slate-600'}`}>{item[k]}</td>;
+                                    }) : (
+                                        <>
+                                            <td className="px-6 py-4 cursor-pointer" onClick={() => setSelected(item)}>
+                                                <p className="font-black text-slate-800 leading-tight mb-1.5 group-hover:text-[#009900] transition-colors">{item[cfg.titleKey]}</p>
+                                                <div className="flex flex-wrap items-center gap-2">{badges(item)}</div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                                                    <span className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] text-slate-500 shrink-0">{String(item[cfg.personKey] || '?').trim().split(' ').pop()?.charAt(0)}</span>
+                                                    {item[cfg.personKey]}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 text-center text-xs font-black text-slate-600 whitespace-nowrap">{fmtDate(item.ngay)}</td>
+                                            {statusKey && <td className="px-6 py-4 text-center">{statusBadge(item[statusKey])}</td>}
+                                        </>
+                                    )}
                                     <td className="px-6 py-4">
                                         <div className="flex items-center justify-center gap-1">
                                             {!!item.minh_chung?.length && (
@@ -388,7 +440,7 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
                                     </td>
                                 </tr>
                             )) : (
-                                <tr><td colSpan={5} className="px-6 py-20 text-center">
+                                <tr><td colSpan={colCount} className="px-6 py-20 text-center">
                                     <div className="flex flex-col items-center gap-3 text-slate-300">
                                         <BookOpen size={48} className="opacity-20" />
                                         <p className="text-sm font-bold">Chưa có dữ liệu {cfg.itemName}</p>
@@ -408,7 +460,7 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
                             <div className="flex justify-between items-start gap-3">
                                 <div className="space-y-1.5 flex-1 min-w-0">
                                     <p className="font-black text-slate-800 leading-tight line-clamp-2">{item[cfg.titleKey]}</p>
-                                    <div className="flex flex-wrap gap-2">{badges(item)}{statusBadge(item[cfg.statusKey])}</div>
+                                    <div className="flex flex-wrap gap-2">{badges(item)}{statusBadge(item[statusKey])}</div>
                                 </div>
                                 <div className="shrink-0 w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500"><ChevronRight size={16} /></div>
                             </div>
@@ -450,7 +502,7 @@ export const ResearchRecordsModule = ({ type }: { type: keyof typeof RESEARCH_CO
                                 </div>
                                 <button onClick={() => setSelected(null)} className="p-2 hover:bg-slate-100 rounded-xl text-slate-400 shrink-0"><X size={20} /></button>
                             </div>
-                            <div className="flex flex-wrap gap-2 mt-3">{badges(selected)}{statusBadge(selected[cfg.statusKey])}</div>
+                            <div className="flex flex-wrap gap-2 mt-3">{badges(selected)}{statusBadge(selected[statusKey])}</div>
                         </div>
                         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 custom-scrollbar">
                             <div className="grid grid-cols-2 gap-3">{detailRows(selected)}</div>
