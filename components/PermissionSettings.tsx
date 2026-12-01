@@ -36,6 +36,7 @@ export const PermissionSettings = () => {
         { key: 'r-articles', label: 'Bài báo', level: 1 },
         { key: 'r-sports', label: 'Hội thao kỹ thuật', level: 1 },
         { key: 'r-conference', label: 'Tham dự báo cáo', level: 1 },
+        { key: 'r-initiatives', label: 'Sáng kiến', level: 1 },
         { key: 'rewards', label: 'Khen thưởng - Kỷ luật', level: 0 },
         { key: 'assignments', label: 'Phân công hàng ngày', level: 0 },
         { key: 'party-management', label: 'Quản lý đảng viên', level: 0 },

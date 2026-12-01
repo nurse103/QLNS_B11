@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { triggerBm11Sync } from './bm11SyncService';
 import { NCKH } from '../types';
 
 export const getNCKH = async (page = 1, pageSize = 10, searchTerm = '', status = '', level = '') => {
@@ -66,6 +67,7 @@ export const createNCKH = async (nckh: Partial<NCKH>, userId: string) => {
     .single();
 
   if (error) throw error;
+  triggerBm11Sync();
   return data as NCKH;
 };
 
@@ -79,6 +81,7 @@ export const updateNCKH = async (id: string, nckh: Partial<NCKH>) => {
     .single();
 
   if (error) throw error;
+  triggerBm11Sync();
   return data as NCKH;
 };
 
@@ -89,6 +92,7 @@ export const deleteNCKH = async (id: string) => {
     .eq('id', id);
 
   if (error) throw error;
+  triggerBm11Sync();
 };
 
 export const uploadNCKHFiles = async (files: File[]) => {

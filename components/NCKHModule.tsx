@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { NCKH, Employee } from '../types';
 import { usePermissions } from '../hooks/usePermissions';
+import { Bm11SyncButton } from './research/Bm11SyncButton';
 
 export const NCKHModule = () => {
     const { can_add, can_edit, can_delete } = usePermissions('r-topics');
@@ -264,6 +265,7 @@ export const NCKHModule = () => {
                             <option value="Cấp Nhà nước">Cấp Nhà nước</option>
                         </select>
 
+                        {can_add && <Bm11SyncButton onDone={fetchData} />}
                         {can_add && (
                             <button
                                 onClick={handleAddNew}
