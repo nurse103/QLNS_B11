@@ -142,3 +142,30 @@ export const deleteCardRecord = async (id: number) => {
         throw error;
     }
 };
+
+// Khi admin đổi số thẻ của một bản ghi đang mượn: trả thẻ cũ về kho (nếu không còn ai mượn)
+// và đánh dấu thẻ mới là đang mượn.
+export const syncCardsAfterNumberChange = async (oldSoThe: string, newSoThe: string, recordId: number) => {
+    const { data: others, error: checkError } = await supabase
+        .from('quan_ly_the_cham')
+        .select('id')
+        .eq('so_the', oldSoThe)
+        .in('trang_thai', ['Đang mượn thẻ', 'Ra chưa trả thẻ'])
+        .neq('id', recordId)
+        .limit(1);
+    if (checkError) throw checkError;
+
+    if (!others || others.length === 0) {
+        const { error } = await supabase
+            .from('dm_the_cham')
+            .update({ trang_thai: 'Đã trả thẻ' })
+            .eq('so_the', oldSoThe);
+        if (error) throw error;
+    }
+
+    const { error: newError } = await supabase
+        .from('dm_the_cham')
+        .update({ trang_thai: 'Đang mượn thẻ chăm' })
+        .eq('so_the', newSoThe);
+    if (newError) throw newError;
+};

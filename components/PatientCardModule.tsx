@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardRecord } from '../types';
-import { getCards, getCardRecords, createCardRecord, updateCardRecord, checkPatientBorrowing, deleteCardRecord } from '../services/cardService';
+import { getCards, getCardRecords, createCardRecord, updateCardRecord, checkPatientBorrowing, deleteCardRecord, syncCardsAfterNumberChange } from '../services/cardService';
 import { getAuthUser } from '../services/authService';
 import { usePermissions } from '../hooks/usePermissions';
 import { supabase } from '../services/supabaseClient';
@@ -29,6 +29,7 @@ export const PatientCardModule = () => {
     const [returnData, setReturnData] = useState<{ id: number, nguoi_nhan_lai_the: string, ngay_tra: string, trang_thai?: string, nguoi_ban_giao_tien_tra?: string, ngay_ban_giao_tien_tra?: string, trang_thai_tien_tra?: string }>({ id: 0, nguoi_nhan_lai_the: '', ngay_tra: '' });
     const [isViewMode, setIsViewMode] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
+    const [originalSoThe, setOriginalSoThe] = useState<string>('');
 
     // Batch Update State
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -216,7 +217,24 @@ export const PatientCardModule = () => {
             };
 
             if (isEditMode && formData.id) {
+                const cardChanged = !!originalSoThe && !!formData.so_the && formData.so_the !== originalSoThe;
+                if (cardChanged && !isAdmin) {
+                    alert("Chỉ admin được đổi số thẻ.");
+                    return;
+                }
+                if (cardChanged) {
+                    const target = cards.find(c => c.so_the === formData.so_the);
+                    if (target && target.trang_thai !== 'Đã trả thẻ') {
+                        if (!window.confirm(`Thẻ ${formData.so_the} đang ở trạng thái "${target.trang_thai}". Vẫn đổi sang thẻ này?`)) return;
+                    }
+                }
                 await updateCardRecord(formData.id, recordToSave);
+                // Trigger DB chỉ đồng bộ trạng thái thẻ khi đổi trạng thái mượn/trả,
+                // nên khi đổi số thẻ của bản ghi đang mượn phải tự cập nhật danh mục thẻ.
+                const isActive = ['Đang mượn thẻ', 'Ra chưa trả thẻ'].includes(formData.trang_thai || '');
+                if (cardChanged && isActive) {
+                    await syncCardsAfterNumberChange(originalSoThe, formData.so_the!, formData.id);
+                }
                 alert("Cập nhật thành công!");
             } else {
                 await createCardRecord(recordToSave as any);
@@ -256,6 +274,7 @@ export const PatientCardModule = () => {
             ngay_muon: record.ngay_muon ? new Date(record.ngay_muon).toISOString().slice(0, 16) : '',
             ngay_ban_giao_tien_muon: record.ngay_ban_giao_tien_muon ? new Date(record.ngay_ban_giao_tien_muon).toISOString().slice(0, 16) : ''
         });
+        setOriginalSoThe(record.so_the || '');
         setIsViewMode(false);
         setIsEditMode(true);
         setIsModalOpen(true);
@@ -1099,7 +1118,8 @@ export const PatientCardModule = () => {
                                                 <label className="block text-sm font-medium text-slate-700">Số thẻ chăm <span className="text-red-500">*</span></label>
                                                 <select
                                                     required
-                                                    disabled={isEditMode}
+                                                    disabled={isEditMode && !isAdmin}
+                                                    title={isEditMode && !isAdmin ? 'Chỉ admin được đổi số thẻ' : undefined}
                                                     className="w-full px-4 py-2.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
                                                     value={formData.so_the || ''}
                                                     onChange={e => setFormData({ ...formData, so_the: e.target.value })}
@@ -1108,7 +1128,8 @@ export const PatientCardModule = () => {
                                                     {cards
                                                         .filter(c =>
                                                             (c.trang_thai === 'Đã trả thẻ') ||
-                                                            (formData.so_the === c.so_the)
+                                                            (formData.so_the === c.so_the) ||
+                                                            (isEditMode && originalSoThe === c.so_the)
                                                         )
                                                         .map(card => (
                                                             <option key={card.id} value={card.so_the}>
