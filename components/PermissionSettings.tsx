@@ -29,6 +29,7 @@ export const PermissionSettings = () => {
         { key: 'p-work', label: 'Quá trình công tác', level: 1 },
         { key: 'p-cert', label: 'Chứng chỉ hành nghề', level: 1 },
         { key: 'p-insurance', label: 'Bảo hiểm y tế', level: 1 },
+        { key: 'p-birthday', label: 'Sinh nhật theo tháng', level: 1 },
         { key: 'leave', label: 'Quản lý phép/Tranh thủ', level: 0 },
         { key: 'cong-van', label: 'Quản lý công văn', level: 0 },
         { key: 'research', label: 'Nghiên cứu khoa học', level: 0 },

@@ -54,6 +54,8 @@ import { PersonnelList } from './components/PersonnelList';
 import { WorkHistoryModule } from './components/WorkHistoryModule';
 import { TrainingHistoryModule } from './components/TrainingHistoryModule';
 import { InsuranceModule } from './components/InsuranceModule';
+import { BirthdayModule } from './components/BirthdayModule';
+import { parseBirthDate, formatBirthDate } from './utils/birthdayUtils';
 import { CCHNModule } from './components/CCHNModule';
 import { NCKHModule } from './components/NCKHModule';
 import { ResearchRecordsModule } from './components/research/ResearchRecordsModule';
@@ -341,13 +343,11 @@ const Dashboard = () => {
         const currentMonth = new Date().getMonth(); // 0-11
         const birthdays = activeData.filter(e => {
           if (!e.ngay_sinh) return false;
-          const d = new Date(e.ngay_sinh);
-          return d.getMonth() === currentMonth;
+          const d = parseBirthDate(e.ngay_sinh);
+          return !!d && d.getMonth() === currentMonth;
         }).sort((a, b) => {
           // Sort by day of month
-          const dA = new Date(a.ngay_sinh || '');
-          const dB = new Date(b.ngay_sinh || '');
-          return dA.getDate() - dB.getDate();
+          return (parseBirthDate(a.ngay_sinh)?.getDate() ?? 0) - (parseBirthDate(b.ngay_sinh)?.getDate() ?? 0);
         });
         setBirthdayData(birthdays);
 
@@ -564,10 +564,11 @@ const Dashboard = () => {
                 {birthdayData.map((emp) => (
                   <div key={emp.id} className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100">
                     <div className="w-10 h-10 rounded-full bg-pink-100 flex items-center justify-center text-pink-600 font-bold text-sm">
-                      {new Date(emp.ngay_sinh || '').getDate()}
+                      {parseBirthDate(emp.ngay_sinh)?.getDate() ?? '?'}
                     </div>
                     <div>
                       <p className="font-medium text-slate-800">{emp.ho_va_ten}</p>
+                      <p className="text-xs text-pink-700 font-medium">Ngày sinh: {formatBirthDate(emp.ngay_sinh)}</p>
                       <p className="text-xs text-slate-500">{emp.chuc_vu || 'Chưa có chức vụ'}</p>
                     </div>
                   </div>
@@ -701,6 +702,7 @@ function App() {
         { id: 'p-work', label: 'Quá trình công tác', path: '/personnel/history', icon: History },
         { id: 'p-cert', label: 'Chứng chỉ hành nghề', path: '/personnel/certs', icon: BadgeCheck },
         { id: 'p-insurance', label: 'Bảo hiểm y tế', path: '/personnel/insurance', icon: HeartPulse },
+        { id: 'p-birthday', label: 'Sinh nhật theo tháng', path: '/personnel/birthdays', icon: Cake },
       ]
     },
 
@@ -975,6 +977,7 @@ function App() {
               <Route path="/personnel/training" element={<TrainingHistoryModule />} />
               <Route path="/personnel/certs" element={<CCHNModule />} />
               <Route path="/personnel/insurance" element={<InsuranceModule />} />
+              <Route path="/personnel/birthdays" element={<BirthdayModule />} />
 
               {/* Placeholders for other routes based on requirements */}
               <Route path="/personnel" element={<PlaceholderPage title="Module Nhân sự" />} />
